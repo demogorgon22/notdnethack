@@ -240,7 +240,8 @@
 #define is_iron_mon(mon)	(is_iron((mon)->data))
 #define is_silver(ptr)	((ptr)->mtyp == PM_ARGENACH_RILMANI || \
 				 (ptr)->mtyp == PM_AMM_KAMEREL || \
-				 (ptr)->mtyp == PM_ARGENTUM_GOLEM)
+				 (ptr)->mtyp == PM_ARGENTUM_GOLEM || \
+				 (ptr)->mtyp == PM_EDEN)
 #define is_silver_mon(mon)	(is_silver((mon)->data) || has_template(mon, CONSTELLATION))
 #define is_stone(ptr)	((ptr)->mtyp == PM_DUST_VORTEX || \
 				 (ptr)->mtyp == PM_EARTH_ELEMENTAL || \
