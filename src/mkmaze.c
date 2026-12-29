@@ -247,7 +247,8 @@ bad_location(x, y, lx, ly, hx, hy)
 	       levl[x][y].typ == SOIL || 
 	       levl[x][y].typ == SAND || 
 	       levl[x][y].typ == PUDDLE || 
-	       levl[x][y].typ == AIR)));
+	       (levl[x][y].typ == AIR && !In_spire(&u.uz) &&
+		!(In_quest(&u.uz) && urole.neminum == PM_BLIBDOOLPOOLP__GRAVEN_INTO_FLESH)))));
 }
 
 /* pick a location in area (lx, ly, hx, hy) but not in (nlx, nly, nhx, nhy) */

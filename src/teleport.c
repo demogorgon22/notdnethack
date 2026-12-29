@@ -95,17 +95,15 @@ unsigned gpflags;
 	    }
 	    if (mon_resistance(mtmp,PASSES_WALLS) && may_passwall(x,y)) return TRUE;
 	}
-	if(Is_sigil(&u.uz) && levl[x][y].typ == AIR){
-	    return FALSE;
-	}
 	if (!ACCESSIBLE(levl[x][y].typ)) {
 		if (!(is_pool(x,y, FALSE) && ignorewater)) return FALSE;
 	}
-	if(In_quest(&u.uz) && urole.neminum == PM_BLIBDOOLPOOLP__GRAVEN_INTO_FLESH && levl[x][y].typ == AIR){
-		if(mtmp){
-			return mtmp == &youmonst ? (Flying || Levitation) : (mon_resistance(mtmp,FLYING) || mon_resistance(mtmp,LEVITATION));
-		}
-		else return FALSE;
+	if ((In_spire(&u.uz) || (In_quest(&u.uz) && urole.neminum == PM_BLIBDOOLPOOLP__GRAVEN_INTO_FLESH))
+	    && levl[x][y].typ == AIR) {
+		if (!mtmp || !(mtmp == &youmonst
+			       ? (Flying || Levitation)
+			       : (mon_resistance(mtmp, FLYING) || mon_resistance(mtmp, LEVITATION))))
+			return FALSE;
 	}
 
 	if (closed_door(x, y) && (!mdat || !amorphous(mdat)))
