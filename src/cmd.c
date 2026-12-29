@@ -1178,9 +1178,8 @@ do_lepre_menu(){
 			}
 			losepw(5);
 			struct obj* otmp;
-			otmp = mksobj(SCR_GOLD_DETECTION, NO_MKOBJ_FLAGS);
+			otmp = mksobj(SCR_GOLD_DETECTION, MKOBJ_NOINIT);
 			otmp->quan = 20L;
-			otmp->blessed = TRUE;
 			seffects(otmp);
 			obfree(otmp,(struct obj *)0);
 			break;

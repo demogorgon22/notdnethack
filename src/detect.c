@@ -280,11 +280,12 @@ outgoldmap:
 #else
 	if (findgold(mtmp->minvent) || monsndx(mtmp->data) == PM_GOLD_GOLEM) {
 #endif
-		struct obj gold;
+		struct obj gold = {0};
 
 		gold.otyp = GOLD_PIECE;
 		gold.ox = mtmp->mx;
 		gold.oy = mtmp->my;
+		gold.obj_color = objects[GOLD_PIECE].oc_color;
 		map_object(&gold,1);
 	} else for (obj = mtmp->minvent; obj; obj = obj->nobj)
 		if (sobj->blessed && (temp = o_material(obj, GOLD))) {
