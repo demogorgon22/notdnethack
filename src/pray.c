@@ -1466,11 +1466,11 @@ int eatflag;
 			pline("A mouth forms from the mist and eats your sacrifice!");
 		}
 	}
-	if(u.sealsActive&SEAL_BALAM && eatflag != GOAT_EAT_PASSIVE){
+	if(u.sealsActive&SEAL_BALAM && eatflag == GOAT_EAT_OFFERED){
 		struct permonst *ptr = &mons[otmp->corpsenm];
 		if(!(is_animal(ptr) || nohands(ptr))) unbind(SEAL_BALAM,TRUE);
 	}
-	if(u.sealsActive&SEAL_YMIR && eatflag != GOAT_EAT_PASSIVE){
+	if(u.sealsActive&SEAL_YMIR && eatflag == GOAT_EAT_OFFERED){
 		struct permonst *ptr = &mons[otmp->corpsenm];
 		if(is_giant(ptr)) unbind(SEAL_YMIR,TRUE);
 	}
@@ -1488,14 +1488,6 @@ boolean silently;
 	get_obj_location(otmp, &x, &y, BURIED_TOO);
 	if(!silently){
 		Your("sacrifice is consumed in a flash of silver flame!");
-	}
-	if(u.sealsActive&SEAL_BALAM){
-		struct permonst *ptr = &mons[otmp->corpsenm];
-		if(!(is_animal(ptr) || nohands(ptr))) unbind(SEAL_BALAM,TRUE);
-	}
-	if(u.sealsActive&SEAL_YMIR){
-		struct permonst *ptr = &mons[otmp->corpsenm];
-		if(is_giant(ptr)) unbind(SEAL_YMIR,TRUE);
 	}
     if (carried(otmp)) useup(otmp);
     else useupf(otmp, 1L);
