@@ -5142,10 +5142,10 @@ int eatflag;
 	if(eatflag == GOAT_EAT_OFFERED) {
 		pacify_goat_faction();
 	}
-	/* the player must carry a holy symbol to gain credit. Chance to give one, if missing. return early */
+	/* the player must carry a holy symbol to gain credit. Give one immediately the first time, or a chance for a replacement if missing. return early */
 	if(!has_object_type(invent, HOLY_SYMBOL_OF_THE_BLACK_MOTHE)){
 		struct obj *otmp;
-		if(!u.shubbie_atten ? !rn2(10) : !rn2(4)){
+		if(!u.shubbie_atten || !rn2(4)){
 			otmp = mksobj(HOLY_SYMBOL_OF_THE_BLACK_MOTHE, MKOBJ_NOINIT);
 			dropy(otmp);
 			at_your_feet("An object");
