@@ -884,8 +884,10 @@ aligntyp alignment;
 				|| (m == ART_HOLY_MOONLIGHT_SWORD)
 				));
 
-			/* avoid boots for chiropterans */
-			skip_if(Race_if(PM_CHIROPTERAN) && objects[a->otyp].oc_class == ARMOR_CLASS && objects[a->otyp].oc_armcat == ARM_BOOTS);
+			/* avoid boots for races that cannot wear them (chiropterans, salamanders, formians, centaurs, driders, etc.) */
+			skip_if(!Race_if(PM_SNOW_CLOUD) &&
+				(noboots(&mons[urace.malenum]) || !can_wear_boots(&mons[urace.malenum])) &&
+				objects[a->otyp].oc_class == ARMOR_CLASS && objects[a->otyp].oc_armcat == ARM_BOOTS);
 
 			skip_if((a->gflags & ARTG_NAME));
 
