@@ -503,7 +503,7 @@ gcrownu()
 			}
 			u.ugifts++;
 			obj->gifted = u.ualign.god;
-			discover_artifact(arti);
+			fully_identify_obj(obj);
 		}
 		else if (uwep && uwep->oartifact == arti) {
 			obj = uwep;
