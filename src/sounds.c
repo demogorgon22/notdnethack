@@ -4345,7 +4345,7 @@ int tx,ty;
     }
 	
 	if(m_at(tx,ty) && (ep->ward_id != ANDROMALIUS || m_at(tx,ty)->mtyp != PM_SEWER_RAT)) return MOVE_CANCELLED;
-	if(Role_if(PM_ANACHRONOUNBINDER) && ep->ward_id >= FIRST_SEAL && ep->ward_id <= SEAL_YMIR && (u.spiritSummons & (1 << (ep->ward_id - FIRST_SEAL)))){
+	if(Role_if(PM_ANACHRONOUNBINDER) && ep->ward_id >= FIRST_SEAL && ep->ward_id <= YMIR && (u.spiritSummons & (1L << (ep->ward_id - FIRST_SEAL)))){
 		You("have already released that spirit from the void.");
 		return MOVE_CANCELLED;
 	}	
