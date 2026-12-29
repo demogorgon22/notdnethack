@@ -1167,10 +1167,14 @@ do_lepre_menu(){
 	how = PICK_ONE;
 	n = select_menu(tmpwin, how, &selected);
 	destroy_nhwindow(tmpwin);
-		
-	if(n <= 0)
+
+	if(n <= 0) {
+		if (selected) free((genericptr_t)selected);
 		return MOVE_CANCELLED;
-	switch(selected[0].item.a_int) {
+	}
+	int choice = selected[0].item.a_int;
+	free((genericptr_t)selected);
+	switch(choice) {
 		case LEP_DET_GOLD:{
 			if(u.uen < 5){
 				You("lack the energy.");
@@ -1189,7 +1193,6 @@ do_lepre_menu(){
 				You("lack the energy.");
 				return MOVE_CANCELLED;
 			}
-			losepw(15);
 			coord cc;
 			int cancelled;
 			struct monst *mon;
@@ -1203,6 +1206,7 @@ do_lepre_menu(){
 				cancelled = getpos(&cc, TRUE, "the desired gold");
 			}
 			if(cancelled < 0) return MOVE_CANCELLED; /*abort*/
+			losepw(15);
 			teleds(cc.x, cc.y, FALSE);
 			break;
 		}
