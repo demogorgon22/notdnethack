@@ -1038,7 +1038,8 @@ int oldlevel, newlevel;
 	case PM_INCANTIFIER:	rabil = inc_abil;	break;
 	case PM_VAMPIRE:		rabil = vam_abil;	break;
 	case PM_HALF_DRAGON:	rabil = hlf_abil;	break;
-	case PM_YUKI_ONNA:		rabil = yki_abil;	break;
+	case PM_YUKI_ONNA:
+	case PM_SNOW_CLOUD:		rabil = yki_abil;	break;
 	case PM_CENTAUR:		rabil = cen_abil;	break;
 	case PM_FORMIAN:	    rabil = frm_abil;	break;
 	case PM_DARK_FEY_RI:	rabil = tief_drow_abil;	break;
