@@ -1123,9 +1123,8 @@ getnextgetobj()
 !!!! may be able to remove "usegold"
 #endif
  */
-struct obj *
-getobj(let,word)
-register const char *let,*word;
+STATIC_OVL struct obj *
+getobj_core(const char *let, const char *word, int *multiclass)
 {
 	register struct obj *otmp;
 	register char ilet;
@@ -1150,6 +1149,7 @@ register const char *let,*word;
 	long dummymask;
 	boolean saddleable = generic_saddle(youracedata);
 
+	if (multiclass) *multiclass = 0;
 	if(nextgetobj) return getnextgetobj();
 
 	if(*let == ALLOW_COUNT) let++, allowcnt = 1;
@@ -1536,10 +1536,11 @@ register const char *let,*word;
 		cnt = 0;
 		if (allowcnt == 2) allowcnt = 1;  /* abort previous count */
 		if(!buf[0]) {
-			Sprintf(qbuf, "What do you want to %s? [*]", word);
+			Sprintf(qbuf, "What do you want to %s? [%s]", word,
+				multiclass ? "* or ," : "*");
 		} else {
-			Sprintf(qbuf, "What do you want to %s? [%s or ?*]",
-				word, buf);
+			Sprintf(qbuf, "What do you want to %s? [%s or %s]",
+				word, buf, multiclass ? "?*," : "?*");
 		}
 #ifdef REDO
 		if (in_doagain)
@@ -1627,6 +1628,17 @@ register const char *let,*word;
 			return((struct obj *)0);
 		    }
 		    /* they typed a letter (not a space) at the prompt */
+		} else if (multiclass) {
+		    if (ilet == ',') {
+			*multiclass = ALL_CLASSES;
+			return (struct obj *)0;
+		    } else {
+			int oc_of_sym = def_char_to_objclass(ilet);
+			if (oc_of_sym != MAXOCLASSES && oc_of_sym != VENOM_CLASS) {
+			    *multiclass = oc_of_sym;
+			    return (struct obj *)0;
+			}
+		    }
 		}
 #ifdef REDO
 		savech(ilet);
@@ -1680,6 +1692,18 @@ register const char *let,*word;
 	    }
 	}
 	return(otmp);
+}
+
+struct obj *
+getobj(const char *let, const char *word)
+{
+	return getobj_core(let, word, (int *)0);
+}
+
+struct obj *
+getobj_multi(const char *let, const char *word, int *multiclass)
+{
+	return getobj_core(let, word, multiclass);
 }
 
 void

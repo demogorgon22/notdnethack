@@ -3075,6 +3075,118 @@ boolean amnesia;
 	return used;
 }
 
+/*
+ * Dip multiple items into a pool. We snapshot (o_id, count) pairs and
+ * re-locate each object in invent before every get_wet() call rather than
+ * holding raw struct obj * pointers across calls: get_wet() can trigger
+ * losehp() (e.g. acid potions/coatings), which may rehumanize() or lifesave
+ * via done(DIED) and free or drop items that are still queued, which would
+ * otherwise cause a use-after-free.
+ */
+STATIC_OVL int
+dip_pool_multi(int multiclass)
+{
+	struct dip_target {
+		unsigned o_id;
+		long count;
+	};
+	const char *tmp = waterbody_name(u.ux, u.uy);
+	char qbuf[BUFSZ + QBUFSZ];
+	struct dip_target *targets = (struct dip_target *)0;
+	int ntargets = 0, i;
+
+	if (!invent) {
+		pline("Not carrying anything.");
+		return MOVE_CANCELLED;
+	}
+
+	if (multiclass == ALL_CLASSES) {
+		menu_item *pick_list = (menu_item *)0;
+
+		Sprintf(qbuf, "What would you like to dip into the %s?", tmp);
+		ntargets = query_objlist(qbuf, invent, USE_INVLET | INVORDER_SORT,
+					 &pick_list, PICK_ANY, allow_all);
+		if (ntargets <= 0)
+			return MOVE_CANCELLED;
+
+		targets = (struct dip_target *)alloc((unsigned)ntargets * sizeof(*targets));
+		for (i = 0; i < ntargets; i++) {
+			targets[i].o_id = pick_list[i].item.a_obj->o_id;
+			targets[i].count = pick_list[i].count;
+		}
+		free((genericptr_t)pick_list);
+	} else {
+		struct obj *otmp;
+		char cname[BUFSZ];
+
+		Strcpy(cname, let_to_name((char)multiclass, FALSE, FALSE));
+		if (cname[0])
+			cname[0] = lowc(cname[0]);
+		for (otmp = invent; otmp; otmp = otmp->nobj) {
+			if (otmp->oclass == multiclass)
+				ntargets++;
+		}
+		if (!ntargets) {
+			You("don't have any %s.", cname);
+			return MOVE_CANCELLED;
+		}
+
+		Sprintf(qbuf, "Dip all %s into the %s?", cname, tmp);
+		if (yn(qbuf) != 'y')
+			return MOVE_CANCELLED;
+
+		targets = (struct dip_target *)alloc((unsigned)ntargets * sizeof(*targets));
+		i = 0;
+		for (otmp = invent; otmp; otmp = otmp->nobj) {
+			if (otmp->oclass == multiclass) {
+				targets[i].o_id = otmp->o_id;
+				targets[i].count = otmp->quan;
+				i++;
+			}
+		}
+	}
+
+	if (Levitation) {
+		floating_above(tmp);
+		free((genericptr_t)targets);
+		return MOVE_STANDARD;
+	}
+#ifdef STEED
+	if (u.usteed && !mon_resistance(u.usteed, SWIMMING) &&
+	    P_SKILL(P_RIDING) < P_BASIC) {
+		rider_cant_reach(); /* not skilled enough to reach */
+		free((genericptr_t)targets);
+		return MOVE_STANDARD;
+	}
+#endif
+
+	for (i = 0; i < ntargets; i++) {
+		struct obj *otmp;
+
+		if (!is_pool(u.ux, u.uy, TRUE) || Levitation
+#ifdef STEED
+		    || (u.usteed && !mon_resistance(u.usteed, SWIMMING) &&
+			P_SKILL(P_RIDING) < P_BASIC)
+#endif
+		)
+			break;
+
+		for (otmp = invent; otmp; otmp = otmp->nobj) {
+			if (otmp->o_id == targets[i].o_id)
+				break;
+		}
+		if (!otmp)
+			continue;
+
+		if (targets[i].count > 0 && targets[i].count < otmp->quan)
+			otmp = splitobj(otmp, targets[i].count);
+		(void) get_wet(otmp, level.flags.lethe);
+	}
+	free((genericptr_t)targets);
+	update_inventory();
+	return MOVE_STANDARD;
+}
+
 int
 dodip()
 {
@@ -3082,15 +3194,26 @@ dodip()
 	struct obj *singlepotion;
 	const char *tmp;
 	uchar here;
+	boolean on_pool;
+	int multiclass = 0;
 	char allowall[2], qbuf[BUFSZ+QBUFSZ], Your_buf[BUFSZ];
 	short mixture;
 //	int res; //unreferenced?  added as part of lethe code?
 
-	allowall[0] = ALL_CLASSES; allowall[1] = '\0';
-	if(!(obj = getobj(allowall, "dip")))
-		return MOVE_CANCELLED;
-
 	here = levl[u.ux][u.uy].typ;
+	on_pool = !IS_FOUNTAIN(here) && !IS_FORGE(here) && is_pool(u.ux, u.uy, TRUE);
+	allowall[0] = ALL_CLASSES; allowall[1] = '\0';
+	if (on_pool) {
+		obj = getobj_multi(allowall, "dip", &multiclass);
+		if (!obj && multiclass)
+			return dip_pool_multi(multiclass);
+		if (!obj)
+			return MOVE_CANCELLED;
+	} else {
+		if (!(obj = getobj(allowall, "dip")))
+			return MOVE_CANCELLED;
+	}
+
 	/* Is there a fountain to dip into here? */
 	if (IS_FOUNTAIN(here)) {
 #ifdef PARANOID
