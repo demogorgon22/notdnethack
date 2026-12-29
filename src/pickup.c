@@ -35,7 +35,7 @@ STATIC_PTR int FDECL(out_container,(struct obj *));
 STATIC_DCL long FDECL(mbag_item_gone, (int,struct obj *));
 STATIC_DCL int FDECL(menu_loot, (int, struct obj *, BOOLEAN_P));
 STATIC_DCL int FDECL(in_or_out_menu, (const char *,struct obj *, BOOLEAN_P, BOOLEAN_P));
-STATIC_DCL void FDECL(tipcontainer, (struct obj *));
+STATIC_DCL boolean FDECL(tipcontainer, (struct obj *));
 STATIC_DCL int NDECL(tiphat);
 STATIC_DCL int FDECL(container_at, (int, int, BOOLEAN_P));
 STATIC_DCL boolean FDECL(able_to_loot, (int, int, boolean));
@@ -3881,10 +3881,11 @@ register int held;
 				loot_out = (yn_function(qbuf, "ynq", 'n') == 'y');
 			}
 			if (tip_over) {
-				tipcontainer(current_container);
-				if(current_container->oartifact == ART_ESSCOOAHLIPBOOURRR)
-					current_container->age = monstermoves + rnz(100);
-				used |= MOVE_CONTAINER;
+				if (tipcontainer(current_container)) {
+					if(current_container->oartifact == ART_ESSCOOAHLIPBOOURRR)
+						current_container->age = monstermoves + rnz(100);
+					used |= MOVE_CONTAINER;
+				}
 			}
 			if (loot_out) {
 				int sub_used;
@@ -4244,8 +4245,7 @@ dotip()
 				if (pick_list)
 					free((genericptr_t) pick_list);
 				if (otmp && otmp != &dummyobj) {
-					tipcontainer(otmp);
-					return MOVE_STANDARD;
+					return tipcontainer(otmp) ? MOVE_STANDARD : MOVE_CANCELLED;
 				}
 				if (n == -1)
 					return MOVE_CANCELLED;
@@ -4261,9 +4261,8 @@ dotip()
 						return MOVE_CANCELLED;
 					if (c == 'n')
 						continue;
-					tipcontainer(cobj);
 					/* can only tip one container at a time */
-					return MOVE_STANDARD;
+					return tipcontainer(cobj) ? MOVE_STANDARD : MOVE_CANCELLED;
 				}
 			}
 		}
@@ -4276,8 +4275,7 @@ dotip()
 
 	/* normal case */
 	if (Is_container(cobj) || cobj->otyp == HORN_OF_PLENTY) {
-		tipcontainer(cobj);
-		return MOVE_STANDARD;
+		return tipcontainer(cobj) ? MOVE_STANDARD : MOVE_CANCELLED;
 	}
 	/* assorted other cases */
 	if (Is_candle(cobj) && cobj->lamplit) {
@@ -4436,12 +4434,340 @@ tipmonster:
 	return MOVE_CANCELLED;
 }
 
-static void
+STATIC_OVL boolean
+can_tip_into_container(struct obj *otmp, struct obj *dst)
+{
+	if (otmp == dst)
+		return FALSE;
+	if ((!is_magic_obj(otmp) || is_asc_obj(otmp)) &&
+	    dst->oartifact == ART_ESSCOOAHLIPBOOURRR)
+		return FALSE;
+	if (dst->otyp == CRYSTAL_SKULL && (
+	    crystal_skull_overweight(dst, otmp) ||
+	    otmp->otyp == TREPHINATION_KIT ||
+	    ensouled_item(otmp) ||
+	    get_ox(otmp, OX_ESUM) ||
+	    duplicate_item(dst, otmp)))
+		return FALSE;
+	if ((is_asc_obj(otmp) || otmp->oartifact == ART_ESSCOOAHLIPBOOURRR) &&
+	    !(otmp->oartifact == ART_ELDER_CEREBRAL_FLUID && dst->oartifact == ART_ILLITHID_STAFF))
+		return FALSE;
+	if (otmp->otyp == ICE_BOX || Is_box(otmp) || is_boulder(otmp) ||
+	    otmp->otyp == BAG_OF_HOLDING || otmp->otyp == MASSIVE_STONE_CRATE ||
+	    otmp->otyp == WRITING_DESK ||
+	    (otmp->otyp == STATUE && bigmonst(&mons[otmp->corpsenm])))
+		return FALSE;
+	return TRUE;
+}
+
+/*
+ * Ask where to tip box if another eligible container is carried or reachable on
+ * the floor. Returns:
+ *   1 and sets *dst_out = chosen container to tip into that container
+ *   1 and sets *dst_out = NULL to tip onto the floor
+ *   0 if the user cancelled via ESC
+ */
+STATIC_OVL int
+select_tip_destination(struct obj *box, struct obj **dst_out)
+{
+	struct obj *otmp;
+	struct obj floor_sentinel;
+	boolean can_floor_dst = !u.uswallow && can_reach_floor() && able_to_loot(u.ux, u.uy, FALSE);
+	int count = 0;
+
+	*dst_out = (struct obj *)0;
+
+	for (otmp = invent; otmp; otmp = otmp->nobj) {
+		if (otmp != box && Is_real_container(otmp))
+			count++;
+	}
+	if (can_floor_dst) {
+		for (otmp = level.objects[u.ux][u.uy]; otmp; otmp = otmp->nexthere) {
+			if (otmp != box && Is_real_container(otmp))
+				count++;
+		}
+	}
+	if (!count)
+		return 1; /* no other container; tip onto floor without prompting */
+
+	winid win = create_nhwindow(NHW_MENU);
+	anything any = zeroany;
+	menu_item *pick_list = (menu_item *)0;
+	char buf[BUFSZ], qbuf[BUFSZ];
+	boolean used_sel[128];
+	int n, floor_ch;
+
+	(void) memset((genericptr_t)used_sel, 0, sizeof(used_sel));
+	used_sel['.'] = TRUE;
+
+	start_menu(win);
+	any.a_obj = &floor_sentinel;
+	add_menu(win, NO_GLYPH, &any, '.', 0, ATR_NONE, "the floor", MENU_UNSELECTED);
+
+	for (otmp = invent; otmp; otmp = otmp->nobj) {
+		if (otmp != box && Is_real_container(otmp)) {
+			any.a_obj = otmp;
+			if ((unsigned char)otmp->invlet < 128)
+				used_sel[(unsigned char)otmp->invlet] = TRUE;
+			add_menu(win, NO_GLYPH, &any, otmp->invlet, 0, ATR_NONE,
+				 doname(otmp), MENU_UNSELECTED);
+		}
+	}
+	if (can_floor_dst) {
+		floor_ch = 'a';
+		for (otmp = level.objects[u.ux][u.uy]; otmp; otmp = otmp->nexthere) {
+			if (otmp != box && Is_real_container(otmp)) {
+				char sel = 0;
+
+				while (floor_ch) {
+					if (!used_sel[floor_ch]) {
+						sel = (char)floor_ch;
+						used_sel[floor_ch] = TRUE;
+						break;
+					}
+					if (floor_ch == 'z')
+						floor_ch = 'A';
+					else if (floor_ch == 'Z')
+						floor_ch = 0;
+					else
+						floor_ch++;
+				}
+				any.a_obj = otmp;
+				Sprintf(buf, "%s (on the floor)", doname(otmp));
+				add_menu(win, NO_GLYPH, &any, sel, 0, ATR_NONE,
+					 buf, MENU_UNSELECTED);
+			}
+		}
+	}
+
+	Sprintf(qbuf, "Tip %s into what?", the(xname(box)));
+	end_menu(win, qbuf);
+	n = select_menu(win, PICK_ONE, &pick_list);
+	destroy_nhwindow(win);
+
+	if (n <= 0) {
+		if (pick_list)
+			free((genericptr_t)pick_list);
+		return 0;
+	}
+	otmp = pick_list[0].item.a_obj;
+	free((genericptr_t)pick_list);
+	if (otmp != &floor_sentinel)
+		*dst_out = otmp;
+	return 1;
+}
+
+STATIC_OVL boolean
+tip_into_container(struct obj *box, struct obj *dst)
+{
+	xchar dx = u.ux, dy = u.uy;
+	boolean src_held = carried(box);
+	boolean dst_held = carried(dst);
+	boolean dst_floor = !cobj_is_magic_chest(dst) && !dst_held;
+	boolean src_floor = !src_held;
+	boolean maybeshopgoods = src_floor && costly_spot(box->ox, box->oy);
+	boolean cursed_mbag = (Is_mbag(box) && box->cursed);
+	struct obj *otmp, *nobj;
+	char srcname[BUFSZ], dstname[BUFSZ], objname[BUFSZ];
+	int moved = 0, skipped = 0;
+	long loss = 0L;
+
+	if (dst->olocked) {
+		pline("%s to be locked.", Tobjnam(dst, "seem"));
+		if (dst_held)
+			You("must put it down to unlock.");
+		return FALSE;
+	}
+	if (dst->otrapped && !cobj_is_magic_chest(dst)) {
+		if (dst_held)
+			You("open %s...", the(xname(dst)));
+		(void) chest_trap(dst, HAND, FALSE);
+		if (multi >= 0) {
+			nomul(-1, "opening a container");
+			nomovemsg = "";
+		}
+		return TRUE;
+	}
+	if (Is_real_container(dst)) {
+		if (dst->spe == 1) {
+			observe_quantum_cat(dst, FALSE);
+			return TRUE;
+		} else if (dst->spe == 4) {
+			open_coffin(dst, FALSE);
+			return TRUE;
+		} else if (dst->spe == 5) {
+			open_sarcophagus(dst, FALSE);
+			return TRUE;
+		} else if (dst->spe == 6 && Insight >= 10) {
+			open_crazy_box(dst, FALSE);
+			return TRUE;
+		} else if (dst->spe == 7) {
+			if (open_madstuff_box(dst, FALSE))
+				return TRUE;
+		} else if (dst->spe == 9) {
+			open_giants_sack(dst, FALSE);
+			return TRUE;
+		}
+	}
+
+	if (get_obj_location(dst, &dx, &dy, 0))
+		dst->ox = dx, dst->oy = dy;
+
+	Strcpy(srcname, the(xname(box)));
+	Strcpy(dstname, the(xname(dst)));
+
+	for (otmp = box->cobj; otmp; otmp = nobj) {
+		nobj = otmp->nobj;
+
+		if (!can_tip_into_container(otmp, dst)) {
+			Strcpy(objname, The(xname(otmp)));
+			pline("%s cannot fit into %s.", objname, dstname);
+			skipped++;
+			continue;
+		}
+
+		if (dst_held && !cobj_is_magic_chest(dst) &&
+		    !(otmp->oartifact == ART_IRON_BALL_OF_LEVITATION ||
+		      (otmp->oclass == COIN_CLASS && Race_if(PM_LEPRECHAUN)))) {
+			int add_wt = (dst->otyp == BAG_OF_HOLDING)
+					     ? (int)DELTA_CWT(dst, otmp)
+					     : (int)otmp->owt;
+			int sub_wt = (src_held && !cobj_is_magic_chest(box))
+					     ? ((box->otyp == BAG_OF_HOLDING)
+							? (int)DELTA_CWT(box, otmp)
+							: (int)otmp->owt)
+					     : 0;
+			if (add_wt > sub_wt && max_capacity() + add_wt - sub_wt >= 0) {
+				Strcpy(objname, The(xname(otmp)));
+				pline("%s is too heavy to carry in %s.", objname, dstname);
+				skipped++;
+				continue;
+			}
+		}
+
+		obj_extract_self(otmp);
+		otmp->ox = dst->ox;
+		otmp->oy = dst->oy;
+
+		if (cursed_mbag && !rn2(13)) {
+			loss += mbag_item_gone(src_held, otmp);
+			if (!cobj_is_magic_chest(box))
+				box->owt = weight(box);
+			continue;
+		}
+
+		if (box->otyp == ICE_BOX && dst->otyp != ICE_BOX) {
+			if (!age_is_relative(otmp)) {
+				otmp->age = monstermoves - otmp->age; /* actual age */
+				if (otmp->otyp == CORPSE)
+					start_corpse_timeout(otmp);
+			}
+		} else if (box->otyp != ICE_BOX && dst->otyp == ICE_BOX) {
+			if (!age_is_relative(otmp)) {
+				otmp->age = monstermoves - otmp->age; /* relative age */
+				if (otmp->otyp == CORPSE && otmp->timed) {
+					long rot_alarm = stop_timer(ROT_CORPSE, otmp->timed);
+					stop_corpse_timers(otmp);
+					if (rot_alarm)
+						otmp->norevive = 1;
+				}
+			}
+		}
+
+		if (obj_is_burning(otmp))
+			(void) snuff_lit(otmp);
+
+		if (otmp->oclass == COIN_CLASS) {
+			if (src_floor && !dst_floor) {
+				if (maybeshopgoods) {
+					if (!otmp->unpaid && !otmp->no_charge) {
+						otmp->ox = box->ox;
+						otmp->oy = box->oy;
+						addtobill(otmp, FALSE, FALSE, FALSE);
+					} else if (otmp->no_charge) {
+						otmp->no_charge = 0;
+					}
+				}
+			} else if (!src_floor && dst_floor && costly_spot(dst->ox, dst->oy)) {
+				if (dst->no_charge)
+					otmp->no_charge = 1;
+				else
+					sellobj(otmp, dst->ox, dst->oy);
+			} else if (src_floor && dst_floor && costly_spot(dst->ox, dst->oy)) {
+				if (otmp->no_charge && !dst->no_charge) {
+					otmp->no_charge = 0;
+					sellobj(otmp, dst->ox, dst->oy);
+				}
+			}
+		} else {
+			if (src_floor) {
+				if (maybeshopgoods) {
+					if (!otmp->unpaid && !otmp->no_charge) {
+						otmp->ox = box->ox;
+						otmp->oy = box->oy;
+						addtobill(otmp, FALSE, FALSE, FALSE);
+					} else if (otmp->no_charge) {
+						otmp->no_charge = 0;
+					}
+				}
+				if (otmp->shopOwned && !otmp->unpaid) {
+					if (otmp->sknown && !otmp->ostolen)
+						otmp->sknown = FALSE;
+					otmp->ostolen = TRUE;
+				}
+			}
+
+			if (dst_floor && costly_spot(dst->ox, dst->oy)) {
+				if (dst->no_charge && !otmp->unpaid) {
+					otmp->no_charge = 1;
+				} else {
+					sellobj_state(SELL_DELIBERATE);
+					sellobj(otmp, dst->ox, dst->oy);
+					sellobj_state(SELL_NORMAL);
+				}
+			}
+		}
+
+		if (cobj_is_magic_chest(dst)) {
+			add_to_magic_chest(otmp, ((int)dst->ovar1_mgclcknm) % 10);
+		} else {
+			(void) add_to_container(dst, otmp);
+			dst->owt = weight(dst);
+		}
+		if (!cobj_is_magic_chest(box))
+			box->owt = weight(box);
+		moved++;
+	}
+
+	if (moved > 0) {
+		You("tip %s from %s into %s.",
+		    (moved == 1 && !skipped) ? "an object"
+					     : (skipped ? "some objects" : "the contents"),
+		    srcname, dstname);
+		if (cobj_is_magic_chest(dst))
+			pline("The lock labeled '%d' is open.", (int)dst->ovar1_mgclcknm);
+	}
+	if (loss)
+		You("owe %ld %s for lost merchandise.", loss, currency(loss));
+
+	if (!cobj_is_magic_chest(box))
+		box->owt = weight(box);
+	if (!cobj_is_magic_chest(dst))
+		dst->owt = weight(dst);
+	if (src_held || dst_held) {
+		(void) encumber_msg();
+		update_inventory();
+	}
+	bot();
+	return (moved > 0 || loss > 0);
+}
+
+static boolean
 tipcontainer(box)
 struct obj *box; /* or bag */
 {
 	xchar ox = u.ux, oy = u.uy; /* #tip only works at hero's location */
-	boolean empty_it = FALSE, maybeshopgoods;
+	boolean empty_it = FALSE, acted = FALSE, maybeshopgoods;
 
 	/* box is either held or on floor at hero's spot; no need to check for
 	   nesting; when held, we need to update its location to match hero's;
@@ -4468,11 +4794,12 @@ struct obj *box; /* or bag */
 	   non-standard "container" horn of plenty */
 	if (box->otyp == MAGIC_CHEST && box->obolted){
 		pline("You can't tip something bolted down!");
-		return;
+		return TRUE;
 	}
 	char yourbuf[BUFSZ];
 	if (box->olocked) {
 		pline("It's locked.");
+		return TRUE;
 	} else if (box->otrapped) {
 		/* we're not reaching inside but we're still handling it... */
 		(void) chest_trap(box, HAND, FALSE);
@@ -4480,6 +4807,7 @@ struct obj *box; /* or bag */
 		if (multi >= 0) { /* in case we didn't become paralyzed */
 			nomul(-1, "tipping a container");
 		}
+		return TRUE;
 	} else if (box->otyp == BAG_OF_TRICKS || box->otyp == HORN_OF_PLENTY) {
 		boolean bag = box->otyp == BAG_OF_TRICKS;
 		int old_spe = box->spe, seen = 0;
@@ -4505,8 +4833,10 @@ struct obj *box; /* or bag */
 		}
 		if (maybeshopgoods && !box->no_charge)
 			subfrombill(box, shop_keeper(*in_rooms(ox, oy, SHOPBASE)));
+		return TRUE;
 	} else if (box->otyp == BOX && box->spe == 1) {
 		observe_quantum_cat(box, TRUE);
+		acted = TRUE;
 		if (!Has_contents(box)) /* evidently a live cat came out */
 			/* container type of "large box" is inferred */
 			pline("%sbox is now empty.", Shk_Your(yourbuf, box));
@@ -4514,6 +4844,7 @@ struct obj *box; /* or bag */
 			empty_it = TRUE;
 	} else if(Is_real_container(box) && box->spe == 4){
 		open_coffin(box, FALSE); //FALSE: the box was not destroyed. Use present tense.
+		acted = TRUE;
 
 		if (!Has_contents(box))
 			pline("%scoffin is now empty.", Shk_Your(yourbuf, box));
@@ -4521,6 +4852,7 @@ struct obj *box; /* or bag */
 			empty_it = TRUE;
 	} else if(Is_real_container(box) && box->spe == 5){
 		open_sarcophagus(box, FALSE); //FALSE: the box was not destroyed. Use present tense.
+		acted = TRUE;
 
 		if (!Has_contents(box))
 			pline("%ssarcophagus is now empty.", Shk_Your(yourbuf, box));
@@ -4528,6 +4860,7 @@ struct obj *box; /* or bag */
 			empty_it = TRUE;
 	} else if(Is_real_container(box) && box->spe == 6 && Insight >= 10){
 		open_crazy_box(box, TRUE);
+		acted = TRUE;
 
 		if (!Has_contents(box))
 			pline("%s%s is now empty.", Shk_Your(yourbuf, box), simple_typename(box->otyp));
@@ -4537,6 +4870,7 @@ struct obj *box; /* or bag */
 		// Madman reclaims their stuff. Contents handled by the level loader.
 		//FALSE: the box was not destroyed. Use present tense.
 		open_madstuff_box(box, TRUE);
+		acted = TRUE;
 
 		if (!Has_contents(box))
 			pline("%s%s is now empty.", Shk_Your(yourbuf, box), simple_typename(box->otyp));
@@ -4550,6 +4884,7 @@ struct obj *box; /* or bag */
 			empty_it = TRUE;
 	} else if(Is_real_container(box) && box->spe == 9){
 		open_giants_sack(box, TRUE);
+		acted = TRUE;
 
 		if (!Has_contents(box))
 			pline("%s%s is now empty.", Shk_Your(yourbuf, box), simple_typename(box->otyp));
@@ -4557,11 +4892,19 @@ struct obj *box; /* or bag */
 			empty_it = TRUE;
 	} else if (!Has_contents(box)) {
 		pline("It's empty.");
+		return TRUE;
 	} else {
 		empty_it = TRUE;
 	}
 
 	if (empty_it) {
+		struct obj *dst = (struct obj *)0;
+
+		if (!select_tip_destination(box, &dst))
+			return acted;
+		if (dst)
+			return tip_into_container(box, dst) || acted;
+
 		struct obj *otmp, *nobj;
 		boolean terse, highdrop = !can_reach_floor(),
 				altarizing = IS_ALTAR(levl[ox][oy].typ),
@@ -4627,6 +4970,7 @@ struct obj *box; /* or bag */
 	}
 	if (carried(box)) /* box is now empty with cknown set */
 		update_inventory();
+	return TRUE;
 }
 
 int
