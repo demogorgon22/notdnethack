@@ -868,6 +868,7 @@ mhurtle(mon, dx, dy, range, huge)
 	if ((!huge && mon->data->msize >= MZ_HUGE)
 		|| mon == u.ustuck || mon->mtrapped
 		|| is_longworm(mon->data)
+		|| mon->mtyp == PM_LOKOBAN_PINATA
 	)
 	    return;
 
