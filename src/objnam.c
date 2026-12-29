@@ -2119,11 +2119,15 @@ boolean getting_obj_base_desc;
 									SPBOOK_CLASS, WAND_CLASS, GEM_CLASS, TILE_CLASS, 0 };
 
 		if (index(standardized, (char)obj->oclass) && obj->otyp != APHANACTONAN_RECORD && obj->otyp != APHANACTONAN_ARCHIVE) {
+			boolean is_spearhead = (obj->oclass == GEM_CLASS && (obj->oknapped & KNAPPED_SPEAR));
+
 			if (!bn)
 				impossible("otyp %d doesn't have a when-blind name, and is assumed to!", typ);
 			if (!obj->dknown) {
 				/* <blind> */
 				Strcat(buf, bn);
+				if (is_spearhead)
+					Strcat(buf, " spearhead");
 			}
 			else if (nn) {
 				/* you know the object type */
@@ -2132,12 +2136,22 @@ boolean getting_obj_base_desc;
 					typ == SCR_GOLD_SCROLL_OF_LAW ||
 					typ == SPE_BOOK_OF_THE_DEAD
 					){
-					/* <real> */
-					Strcat(buf, actualn);
+					if (is_spearhead && !strncmp(actualn, "worthless piece of ", 19)) {
+						Sprintf(eos(buf), "worthless %s spearhead", actualn + 19);
+					}
+					else if (is_spearhead && !strncmp(actualn, "chunk of ", 9)) {
+						Sprintf(eos(buf), "%s spearhead", actualn + 9);
+					}
+					else {
+						/* <real> */
+						Strcat(buf, actualn);
 
-					/* gemstones get "stone" appended */
-					if (obj->oclass == GEM_CLASS && GemStone(typ))
-						Strcat(buf, " stone");
+						/* gemstones get "stone" appended, unless knapped into a spearhead */
+						if (obj->oclass == GEM_CLASS && GemStone(typ) && !is_spearhead)
+							Strcat(buf, " stone");
+						if (is_spearhead)
+							Strcat(buf, " spearhead");
+					}
 					/* kludge: the real and fake amulets of yendor must be fully id-ed */
 					if (!obj->known && (typ == AMULET_OF_YENDOR || typ == FAKE_AMULET_OF_YENDOR))
 						Strcpy(restart, dn); /* overwrite! */
@@ -2194,6 +2208,8 @@ boolean getting_obj_base_desc;
 				{
 					/* <desc> <blind> */
 					Sprintf(eos(buf), "%s %s", dn, bn);
+					if (is_spearhead)
+						Strcat(buf, " spearhead");
 
 					/* kludge: the real and fake amulets of yendor are just their description */
 					if (typ == AMULET_OF_YENDOR || typ == FAKE_AMULET_OF_YENDOR)
@@ -2202,7 +2218,10 @@ boolean getting_obj_base_desc;
 			}
 			else {
 				/* you've called this object type something */
-				Sprintf(eos(buf), "%s called %s", bn, un);
+				if (is_spearhead)
+					Sprintf(eos(buf), "%s spearhead called %s", bn, un);
+				else
+					Sprintf(eos(buf), "%s called %s", bn, un);
 			}
 		}
 		else {
@@ -2385,9 +2404,6 @@ boolean getting_obj_base_desc;
 	if (dofull)
 	{
 		switch (obj->oclass) {
-		case GEM_CLASS:
-			if(obj->oknapped & KNAPPED_SPEAR) Sprintf(eos(buf), " spearhead");
-		break;
 		case AMULET_CLASS:
 			if (obj->owornmask & W_AMUL)
 				Strcat(buf, " (being worn)");
