@@ -365,20 +365,22 @@ int
 init_village(rndlevs)
 int rndlevs;
 {
-	if(Race_if(PM_ELF) || Race_if(PM_ENT))
+	if(Race_if(PM_ELF) || Race_if(PM_ENT) || Race_if(PM_CENTAUR))
 		return FOREST_VILLAGE;
+	if(RACE_IF_DROW)
+		return CAVE_VILLAGE;
 	int levvar;
 	boolean levelBad = TRUE;
 	while(levelBad){
 		levvar = rnd(rndlevs);
 		levelBad = FALSE;
-		if(levvar == GRASS_VILLAGE && (Race_if(PM_DROW) || Race_if(PM_VAMPIRE) || Race_if(PM_ORC)))
+		if(levvar == GRASS_VILLAGE && (Race_if(PM_VAMPIRE) || Race_if(PM_ORC)))
 			levelBad = TRUE;
-		if(levvar == LAKE_VILLAGE && (Race_if(PM_DROW) || Race_if(PM_VAMPIRE) || Race_if(PM_ORC) || Race_if(PM_SALAMANDER)))
+		if(levvar == LAKE_VILLAGE && (Race_if(PM_VAMPIRE) || Race_if(PM_ORC) || Race_if(PM_SALAMANDER)))
 			levelBad = TRUE;
-		if(levvar == FOREST_VILLAGE && (Race_if(PM_DROW) || Race_if(PM_SALAMANDER) || Race_if(PM_CLOCKWORK_AUTOMATON)))
+		if(levvar == FOREST_VILLAGE && (Race_if(PM_SALAMANDER) || Race_if(PM_CLOCKWORK_AUTOMATON)))
 			levelBad = TRUE;
-		if(levvar == CAVE_VILLAGE && !(Race_if(PM_DROW) || Race_if(PM_GNOME) || Race_if(PM_CHIROPTERAN) || Race_if(PM_ORC) || Race_if(PM_VAMPIRE)))
+		if(levvar == CAVE_VILLAGE && !(Race_if(PM_GNOME) || Race_if(PM_CHIROPTERAN) || Race_if(PM_ORC) || Race_if(PM_VAMPIRE)))
 			levelBad = TRUE;
 	}
 	return levvar;
