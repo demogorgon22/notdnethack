@@ -918,15 +918,6 @@ boolean chatting;
 			}
 		}
 	}
-	if(Is_village_level(&u.uz) && ptr->mtyp == PM_PEASANT){
-		if(u.ubranch){
-			verbalize("%s",branch_info[rn2(5) + ((u.ubranch-1)*5)]);
-		} else {
-			if(rn2(4)) verbalize("%s",branch_info[rn2(SIZE(branch_info))]);
-			else verbalize("You should talk to the Travelling Wizard.");
-		}
-		return 1;
-	}	
 	int soundtype = ptr->msound;
 	//Faction and special abilities adjustment
 	if(mtmp->mtyp == PM_RHYMER && !mtmp->mspec_used)
@@ -2519,6 +2510,8 @@ humanoid_sound:
 				mplayer_talk(mtmp);
 				break;
 			}
+			else if (Is_village_level(&u.uz) && ptr->mtyp == PM_PEASANT)
+				goto village_peasant_talk;
 			else return 0;	/* no sound */
 	    }
 		
@@ -2598,6 +2591,15 @@ humanoid_sound:
 			hold_another_object(comp, "You drop %s!",
 				doname(comp), (const char *)0);
 			break;
+		}
+		else if(Is_village_level(&u.uz) && ptr->mtyp == PM_PEASANT){
+village_peasant_talk:
+			if(u.ubranch){
+				verbl_msg = branch_info[rn2(5) + ((u.ubranch-1)*5)];
+			} else {
+				if(rn2(4)) verbl_msg = branch_info[rn2(SIZE(branch_info))];
+				else verbl_msg = "You should talk to the Travelling Wizard.";
+			}
 		}
 	    else {
 			const char *talkabt = "talks about %s.";
