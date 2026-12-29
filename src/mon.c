@@ -5813,6 +5813,7 @@ boolean was_swallowed;			/* digestion */
 				explode_pa(mon->mx, mon->my, AD_FIRE, MON_EXPLODE, tmp, EXPL_FIERY, 5, mdat);
 				return TRUE;
 			} else if(mdat->mattk[i].adtyp == AD_LOKO){
+				if (get_mx(mon, MX_ESUM)) return FALSE;
 				int i;
 				struct obj *otmp;
 				#define scatter_item(otmp) (scatter(mon->mx,mon->my,4,VIS_EFFECTS,otmp, (long *)0, (struct monst *)0));	
