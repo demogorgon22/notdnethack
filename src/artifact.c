@@ -3294,6 +3294,7 @@ boolean narrow_only;
 		case AD_BLUD:
 			if (!has_blood_mon(mdef))
 				return FALSE;
+		break;
 		case AD_DRIN:
 			if (mindless_mon(mdef))
 				return FALSE;
