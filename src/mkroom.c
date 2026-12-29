@@ -508,7 +508,7 @@ mkjewel()
 struct obj *
 mkyourblood()
 {
-	struct obj *otmp = mksobj(POT_BLOOD, MKOBJ_NOINIT);
+	struct obj *otmp = mksobj(has_sap(youracedata) ? POT_SAP : POT_BLOOD, MKOBJ_NOINIT);
 	otmp->corpsenm = youracedata->mtyp;
 	bless(otmp);
 	fully_identify_obj(otmp);
