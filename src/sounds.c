@@ -7871,7 +7871,8 @@ boolean
 nurse_services(nurse)
 struct monst *nurse;
 {
-	int service, gold, count = 1, cost;
+	int service, count = 1;
+	long gold, basecost, surcharge, cost;
 	
 	if((uarm || uarmu) && (!u.thoughts || uarmh))
 		return FALSE;
@@ -7887,25 +7888,36 @@ struct monst *nurse;
 #endif
 	if(service == NURSE_FULL_HEAL || service == NURSE_TRANQUILIZERS){
 		char inbuf[BUFSZ];
+		char *endp = (char *)0;
+		long parsed;
 		getlin("How many courses?", inbuf);
-		if (*inbuf == '\033') count = 1;
-		else count = atoi(inbuf);
-		if(count == 0){
-			pline1(Never_mind);
-			return FALSE;
-		}
-		if(count < 0)
+		if (*inbuf == '\033') {
 			count = 1;
+		} else {
+			parsed = strtol(inbuf, &endp, 10);
+			if (endp == inbuf || parsed == 0L) {
+				pline1(Never_mind);
+				return FALSE;
+			}
+			if (parsed < 0L) {
+				count = 1;
+			} else if (parsed > 1000L) {
+				verbalize("Sorry, you're out of network for more than 1000 courses! (Yendorian Healthcare Act.)");
+				return FALSE;
+			} else {
+				count = (int)parsed;
+			}
+		}
 	}
-	cost = nurseprices[service]*count;
-	if(!nurse->mtame)
-		cost += cost/10; //10% surcharge
+	basecost = (long)nurseprices[service] * (long)count;
+	surcharge = nurse->mtame ? 0L : basecost / 10L; //10% surcharge
+	cost = basecost + surcharge;
 	
 	if(gold < cost){
 		pline("You don't have enough gold!");
 		return FALSE;
 	} else {
-		pline("That will be $%d.", cost);
+		pline("That will be $%ld.", cost);
 		if(yn("Pay?") != 'y')
 			return FALSE;
 	}
@@ -8032,11 +8044,11 @@ struct monst *nurse;
 #ifndef GOLDOBJ
 	u.ugold -= cost;
 	if(!nurse->mtame)
-		nurse->mgold += nurseprices[service]*count/10;
+		nurse->mgold += surcharge;
 #else
-	money2none(nurseprices[service]*count);
+	money2none(basecost);
 	if(!nurse->mtame)
-		(void) money2mon(nurse, nurseprices[service]*count/10);
+		(void) money2mon(nurse, surcharge);
 #endif
 	return TRUE;
 }
