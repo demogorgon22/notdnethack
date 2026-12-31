@@ -8294,7 +8294,8 @@ boolean
 buy_dolls(dollmaker)
 struct monst *dollmaker;
 {
-	int dollnum, gold, count = 1, cost, basecost;
+	int dollnum, count = 1;
+	long gold, cost, basecost;
 	struct obj *doll;
 	
 	dollnum = dodollmenu(dollmaker);
@@ -8308,26 +8309,37 @@ struct monst *dollmaker;
 #endif
 	if(dollnum != DOLL_S_TEAR){
 		char inbuf[BUFSZ];
-		basecost = 800;
+		char *endp = (char *)0;
+		long parsed;
+		basecost = 800L;
 		getlin("How many?", inbuf);
-		if (*inbuf == '\033') count = 1;
-		else count = atoi(inbuf);
-		if(count == 0){
-			pline1(Never_mind);
-			return FALSE;
-		}
-		if(count < 0)
+		if (*inbuf == '\033') {
 			count = 1;
+		} else {
+			parsed = strtol(inbuf, &endp, 10);
+			if (endp == inbuf || parsed == 0L) {
+				pline1(Never_mind);
+				return FALSE;
+			}
+			if (parsed < 0L) {
+				count = 1;
+			} else if (parsed > 1000L) {
+				pline("%s doesn't carry more than 1000 dolls at once.", Monnam(dollmaker));
+				return FALSE;
+			} else {
+				count = (int)parsed;
+			}
+		}
 	} else {
-		basecost = 8000;
+		basecost = 8000L;
 	}
-	cost = basecost*count;
+	cost = basecost * (long)count;
 	
 	if(gold < cost){
 		pline("You don't have enough gold!");
 		return FALSE;
 	} else {
-		pline("That will be $%d.", cost);
+		pline("That will be $%ld.", cost);
 		if(yn("Pay?") != 'y')
 			return FALSE;
 	}
