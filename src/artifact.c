@@ -11760,7 +11760,7 @@ arti_invoke(obj)
 //Ruat Coelum, Fiat Justitia.  Ecce!  Lex Rex!:  Though heaven falls, let justice be done.  See!  Law is King!  Heals you fully, calls pets, casts charm monster.  Fourteen charges.
 		getlin("Speak your incantation:", buf);
 			if(!*buf || *buf == '\033'){
-				if( (d(1,20)-10) > 0 ){
+				if( (d(1,20)-10) > 0 && obj->spe > -7 ){
 					exercise(A_WIS, FALSE);
 					obj->spe--;//lose charge for false invoke
 					pline("Your weapon has become more flawed.");
@@ -11770,7 +11770,7 @@ arti_invoke(obj)
 			}
 			if ( !(uwep && uwep == obj) ) {
 				You_feel("that you should be wielding %s.", the(xname(obj)));
-				if( (d(1,20)-10) > 0 ){
+				if( (d(1,20)-10) > 0 && obj->spe > -7 ){
 					obj->spe--;//lose charge for false invoke
 					exercise(A_WIS, FALSE);
 					pline("Your weapon has become more flawed.");
@@ -12110,7 +12110,7 @@ arti_invoke(obj)
 			else {
 				You_feel("foolish.");
 				exercise(A_WIS, FALSE);
-				if( (d(1,20)-10) > 0 ){
+				if( (d(1,20)-10) > 0 && obj->spe > -7 ){
 					obj->spe--;//lose charge for false invoke
 					exercise(A_WIS, FALSE);
 					pline("Your weapon has become more flawed.");
